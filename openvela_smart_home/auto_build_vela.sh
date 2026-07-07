@@ -23,7 +23,7 @@ TOOLS_DIR="${SCRIPT_DIR}/tools"
 PATCHES_DIR="${SCRIPT_DIR}/patches"
 SKILLS_DIR="${SCRIPT_DIR}/skills"
 LOG_FILE="${WORKSPACE_DIR}/build_$(date +%Y%m%d_%H%M%S).log"
-MANIFEST_URL="https://www.gitlink.org.cn/openvela/manifest.git"
+MANIFEST_URL="https://gitee.com/open-vela/manifeests.git"
 MANIFEST_BRANCH="dev"
 
 # ---------- 错误处理与回滚 ----------

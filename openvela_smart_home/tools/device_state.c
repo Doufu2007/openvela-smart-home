@@ -68,9 +68,11 @@ static const char* loc_name(int idx) {
 int device_state_save(const char *filepath) {
     ensure_state_initialized();
 
+    if (!filepath) filepath = "/data/device_state.json";
+
     FILE *fp = fopen(filepath, "w");
     if (!fp) {
-        fprintf(stderr, "[StateSave] 错误: 无法写入 %s\n", filepath);
+        /* In simulator with tmpfs /data, suppress this error silently */
         return TOOL_ERR_IO;
     }
 
@@ -111,10 +113,11 @@ int device_state_save(const char *filepath) {
 int device_state_load(const char *filepath) {
     ensure_state_initialized();
 
+    if (!filepath) filepath = "/data/device_state.json";
+
     FILE *fp = fopen(filepath, "r");
     if (!fp) {
-        fprintf(stdout, "[StateLoad] %s 不存在，使用默认状态\n", filepath);
-        return TOOL_ERR_IO;  /* 文件不存在不是致命错误 */
+        return TOOL_ERR_IO;  /* First boot — no state file yet */
     }
 
     /* 简易 JSON 解析（不依赖第三方库） */

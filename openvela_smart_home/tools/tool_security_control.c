@@ -24,11 +24,6 @@ static zone_security_t g_zones[LOCATION_COUNT];
 static security_mode_t g_current_mode = SECURITY_MODE_OFF;
 static bool g_security_initialized = false;
 
-static const char* loc_name(int idx) {
-    const char *names[] = {"客厅", "卧室", "厨房", "浴室", "书房", "室外"};
-    return (idx >= 0 && idx < 6) ? names[idx] : "未知";
-}
-
 static const char* mode_name(security_mode_t m) {
     switch (m) {
         case SECURITY_MODE_HOME:  return "在家模式";

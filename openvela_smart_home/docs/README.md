@@ -1,247 +1,251 @@
-# 📱 openvela 智能家居控制系统
+<div align="center">
+  <img src="./images/openvela.svg" width="180" />
+</div>
 
-> **参赛项目：** "基于 openvela 智能体的智能家居控制系统"  
-> **参赛赛道：** **2026 CCF 开源创新大赛 —— openvela 智能体 AI Agent 赛题**（初赛）  
-> **运行环境：** **Ubuntu 22.04 + QEMU goldfish-arm64 模拟器**（无需真实硬件，即刻复现）  
-> **开源协议：** [Apache-2.0](../LICENSE)
+<h1 align="center">openvela</h1>
 
----
+# openvela Open Source Project
 
-## 一、项目概述
+\[ English | [简体中文](README_zh-cn.md) ]
 
-本项目基于 **openvela 开源平台** 的纯 C 语言 AI Agent 框架（核心栈仅 **32KB**），构建了一套自然语言驱动的智能家居控制系统。
+## About openvela
 
-**解决的核心问题**：用户无需操作繁杂的 App，只需说出"打开客厅的灯"或"现在室温多少度"，资源受限的智能网关即可自主完成"意图理解 → 工具调用 → 结果反馈"的完整 ReAct 闭环。
+openvela is an operating system specifically crafted for the AIoT industry, with a focus on being lightweight, standards-compliant, secure, and highly scalable. It has become the technology of choice for millions of IoT devices and AI gadgets, including smart watches, fitness bands, smart speakers, earbuds, smart appliances, and robotics.
 
-> **注意**：openvela 是小米 Vela 的开源独立分支，本项目遵循 openvela 社区的命名与品牌规范。
+The name "Vela" is originated from the Latin term for "sail," which is also the name of the constellation resembling a sail in the southern sky. We aspire to partner with developers and set sail on a voyage through the AIoT landscape.
 
----
+## Technical Architecture
 
-## 二、核心功能（初赛交付）
+![img](images/002.png)
 
-> 以下功能均已在 **QEMU 模拟环境**中通过自动化测试验证。
+- **Kernel Layer**
 
-| 功能模块 | 技术实现 | 状态 |
-|----------|----------|------|
-| **💡 灯光控制 Tool** | `tool_light_control.c`，开/关/亮度(0-100%)/全屋联动，12项单元测试 | ✅ |
-| **🌡️ 温湿度监测 Tool** | `tool_temperature_read.c`，覆盖6个空间，6项单元测试 | ✅ |
-| **🪟 窗帘控制 Tool** | `tool_curtain_control.c`，开/关/定位(0-100%)，支持光照自适应 | ✅ 新增 |
-| **🔒 安防控制 Tool** | `tool_security_control.c`，布防/撤防/离家/夜间模式+门窗巡检 | ✅ 新增 |
-| **📡 多传感器感知层** | `tool_environment_monitor.c`，光照/人体红外/门磁/PM2.5/CO2/噪音 | ✅ 新增 |
-| **🧠 ReAct 自然语言交互** | 基于Agent内置推理引擎，Thought→Action→Observation思维链 | ✅ |
-| **🗣️ 模糊指令理解** | "有点冷""太暗了""不透气" → 先查传感器→再自主决策（物理AI特性） | ✅ 新增 |
-| **🔄 主动环境巡检** | Agent定时自主感知环境→检测异常→自动执行调节（无需用户触发） | ✅ 新增 |
-| **🤝 多设备协同** | 离家模式：灯光+窗帘+安防 联动编排（感知→决策→执行闭环） | ✅ 新增 |
-| **📅 场景自动化** | Skill文件（早安/离家），Markdown定义，零C代码扩展 | ✅ |
-| **🔄 多 LLM 后端适配** | `switch_llm.sh` 支持 DeepSeek / 通义千问 / Ollama | ✅ |
-| **🛡️ 命令安全白名单** | Token-aware拦截器，防范恶意指令 | ✅ |
+    The kernel layer provides fundamental operating system functions, including task scheduling, inter-process communication (IPC), and file system management. It also supplies compact, efficient components such as device drivers, a lightweight TCP/IP protocol stack, and power management modules. This layer supports both homogeneous and heterogeneous multi-core architectures, enhancing performance support across diverse hardware platforms.
 
----
+- **Service Framework Layer**
 
-## 三、技术架构
+    The service framework layer is a general-purpose framework designed to extend system services. It includes connectivity subsystem, graphics subsystem, multimedia subsystem, security subsystem, and XPC cross-core communication capabilities. This layer provides flexible support for service expansion, serving as the essential foundation for system functional expansion.
 
-### 物理AI闭环：感知 → 推理 → 决策 → 执行
+- **Maintenance and Testing Tools**
 
-```
-                    用户自然语言 / 主动巡检触发
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────┐
-│              openvela AI Agent 核心                    │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────────┐  │
-│  │ 模糊理解 │ │ ReAct推理│ │ Skill引擎│ │Tool管理器│  │
-│  │"有点冷"→ │ │Thought→  │ │(场景编排)│ │(注册调度)│  │
-│  │ 查温度   │ │Action→Obs│ │          │ │         │  │
-│  └────┬─────┘ └────┬─────┘ └──────────┘ └────┬────┘  │
-│       │            │                         │       │
-│       │    ┌───────▼────────┐                │       │
-│       │    │   LLM 后端     │                │       │
-│       │    │ DeepSeek/千问  │                │       │
-│       │    └────────────────┘                │       │
-└───────┼──────────────────────────────────────┼───────┘
-        │                                      │
-        ▼                                      ▼
-┌───────────────────────┐    ┌──────────────────────────┐
-│   📡 物理感知层         │    │   ⚡ 物理执行层             │
-│                       │    │                          │
-│ 🌡️ 温湿度  ☀️ 光照    │    │ 💡 灯光  🪟 窗帘          │
-│ 👤 人体红外 🚪 门磁   │    │ 🔒 安防  🌬️ 空气净化      │
-│ 🪟 窗磁    📊 PM2.5  │    │                          │
-│ 💨 CO2     🔊 噪音   │    │ (数字指令→物理动作映射)     │
-└───────────────────────┘    └──────────────────────────┘
-```
+    Maintenance and testing tools include common utilities and diagnostic frameworks. In addition to standard tools like Logger and Debugger, they feature the Emulator — a high-fidelity device simulator that supports full functional emulation, including CPU instruction-set simulation.  The Emulator currently supports multiple product form factors, including smart panels, smartwatches, smart bands, and smart screen speakers. By leveraging the Emulator's PC-based debugging tools, developers can perform application development and testing without physical devices, significantly reducing both development and debugging efforts.
 
-### 四大物理AI技术创新
+## Technical Advantages
 
-1. **主动感知与自主决策**：Agent定时巡检全屋传感器，检测到"光照过强"→自动关窗帘、"CO2超标"→自动开窗。**这是从"被动响应指令"到"主动服务"的跨越**。
+- **Highly Scalable**
 
-2. **模糊指令深度理解**：用户说"有点冷"，Agent不直接执行，而是先查温度传感器→判断是否真的冷→再决定开暖气或告知温度正常。**感知优先于执行**。
+    openvela has been designed to be modular and scalable, allowing it to easily adapt to a wide range of IoT applications. It can fit in a small BLE module with 32KB RAM, and scale up to a powerful smart display device with 512MB RAM, highly scalable!
 
-3. **多设备协同编排**：离家模式一键触发灯光关闭+窗帘拉上+门窗检查+安防布防，4个Tool按逻辑顺序自动编排执行。**数字指令同步转换为多个物理动作**。
+- **One-Stop Solution**
 
-4. **端侧推理优先**：基础场景（定时巡检、条件触发、传感器阈值判定）在本地完成，仅在复杂自然语言理解时调用云端LLM。体现物理AI的实时性和隐私性优势。
+    Over the years, openvela has evolved into a powerful platform with comprehensive feature sets, making it a one-stop solution for various IoT applications. We consistently incorporate new functionalities to meet emerging needs. By leveraging openvela, manufacturers can significantly reduce their R&D costs and accelerate their product development cycles.
 
----
+- **Mature Heterogeneous Computing Support**
 
-## 四、工程化与开源合规（评审关键）
+    openvela offers top-of-the-line support for heterogeneous multi-core systems, featuring a seamless IPC mechanism between various processing units such as MCU, MPU, DSP, GPU, and NPU. Additionally, openvela provides an advanced RPC framework between openvela, Linux, and Android systems to enable hybrid OS leveraging strength from three systems.
 
-| 维度 | 本项目落地措施 |
-|------|---------------|
-| **开源协议** | 根目录包含 `LICENSE`（Apache-2.0）、`NOTICE`（声明 openvela 上游版权） |
-| **第三方依赖声明** | `docs/THIRD_PARTY.md` 完整列出 LLM SDK、测试框架的版本与许可证 |
-| **一键复现** | `auto_build_vela.sh` 涵盖环境检测、依赖安装、源码同步、编译与模拟器启动 |
-| **代码质量** | `.clang-format` 统一风格；**31 项自动化测试**（冒烟测试 10 秒完成） |
-| **合规溯源** | 所有修改以 `.patch` 补丁形式提供，与 openvela 主线代码清晰隔离 |
+- **Standard Compliant and High Portability**
 
----
+    openvela Kernel is built upon Apache NuttX,  which is often referred to as "tiny Linux". With this foundation, openvela achieves a high degree of conformity with the POSIX standard. Our team has been continually enhancing its POSIX compatibility, which has now reached an impressive 89%. Because of this standards conformance, software developed under other standard OSs (such as Linux) can be easily ported to openvela with minimum effort.
 
-## 五、项目核心优势（对照评审标准）
+- **Comprehensive Connectivity Suite**
 
-### 差异化亮点
+    openvela offers broad protocol support, including Bluetooth BR/EDR/LE, LE Mesh, WiFi, Matter, IEEE802.15.4, and LTE Cat1, Ethernet, CAN/LIN, etc. Additionally, it seamlessly integrates with Xiaomi HyperConnect protocols.
 
-| 优势维度 | 本项目的差异化亮点 |
-|----------|-------------------|
-| **1. 可视化推理过程** | 提供 **Web 仪表盘**（`dashboard/`），实时展示 Agent 的 Thought → Action → Observation 完整思维链，评委**无需看日志**，一目了然 |
-| **2. 上下文记忆感知** | Agent 具备**状态持久化记忆**（`device_state.c`），每次操作后自动保存到 `device_state.json`。用户说"调暗一点"时，Agent 自动继承上次亮度值，无需重复指令 |
-| **3. 零依赖 Web 面板** | 纯 Python 标准库实现的桥接服务器，不依赖 Flask/Django 等第三方框架。`python3 bridge_server.py` 一键启动，浏览器直接访问 |
-| **4. 多轮对话上下文跟踪** | 当用户指令存在歧义时，Agent 利用持久化状态推断意图（如用户连续操作同一房间时自动关联上下文） |
+- **Rich Developer Tools**
 
-### 评审对照
+    openvela offers a comprehensive suite of developer tools, including system monitoring, performance analysis, debugger, trace, crash dump, and log analysis tools.
 
-| 评审维度 | 权重 | 本项目得分杠杆 |
-|----------|------|---------------|
-| **功能完整性** | 50% | 2 个 Tool 深度实现（含边界测试），ReAct 推理日志完整可查，LLM 超时有降级反馈 |
-| **工程化与合规** | 30% | LICENSE/NOTICE/第三方声明齐备，补丁隔离，一键脚本含错误回滚，Web 面板零依赖 |
-| **文档与演示** | 20% | README 含架构图与快速开始，`演示日志.txt` 记录完整思维链，**Web 面板可录屏展示** |
-| **复赛潜力** | 加分项 | 已预留 Skill 目录、状态记忆模块、Web 面板和多 LLM 切换脚本，体现扩展性思考 |
+## Hardware Support
 
-### 与同类方案对比
+- openvela supports a variety of architectures (ARM32, ARM64, RISC-V, Xtensa, MIPS, CEVA, etc.) and platforms.
+- Please refer to the [Supported Architectures and Platforms](https://nuttx.apache.org/docs/latest/platforms/index.html) page for a complete list.
+- For adaptation cases regarding development boards, please refer to the [Case Documentation](./en/dev_board/Development_Board.md).
 
-| 特性 | 普通 Agent 项目 | 本项目 |
-|------|:---:|:---:|
-| 命令行交互 | ✅ | ✅ |
-| 自动化测试 | ❌ 多数没有 | ✅ 31 项测试 |
-| 开源合规文件 | ❌ 常缺失 | ✅ LICENSE + NOTICE + THIRD_PARTY |
-| 设备状态记忆 | ❌ 无状态 | ✅ 持久化 JSON 记忆 |
-| 可视化推理面板 | ❌ 黑盒 | ✅ Web 实时推理链 |
-| 上下文感知 | ❌ 每次全新 | ✅ 继承上次状态 |
+## What's New
 
----
+- **On-Device AI Agent Capability Upgrade**: openvela provides the **[ai_agent](../../../packages_ai_agent/blob/dev/README.md)** AI Agent framework, supporting multiple LLM backends, 35+ built-in tools, a Skills system, proactive tasks, and multi-channel access. It runs on-device intelligent applications on small devices such as watches, glasses, and speakers with only about 256KB of RAM.
 
-## 📂 文件结构
+- **Enhanced AI-Assisted Development**: openvela introduces the official AI development skill set **[.claude](https://github.com/open-vela/.claude)**. Combined with AI coding tools like Claude Code, you can set up the environment, build, adapt drivers, and debug using natural language, significantly lowering the development barrier.
 
-```
-openvela_smart_home/
-├── LICENSE                        # Apache-2.0 协议
-├── NOTICE                         # 上游版权声明
-├── auto_build_vela.sh             # 一键自动化构建脚本
-├── smoke_test.sh                  # 10秒冒烟测试
-├── test_runner.sh                 # 31项全量测试
-├── switch_llm.sh                  # LLM 后端切换工具
-├── start_simulator.sh             # QEMU 模拟器启动脚本
-├── Makefile                       # 独立编译系统
-├── tools/
-│   ├── smart_home_tools.h         # Tool 统一头文件 v2.0
-│   ├── tool_light_control.c       # 灯光控制 Tool
-│   ├── tool_temperature_read.c    # 温湿度读取 Tool
-│   ├── device_state.c            # 状态记忆持久化模块
-│   ├── tool_curtain_control.c    # 窗帘控制 Tool（物理AI）
-│   ├── tool_security_control.c   # 安防控制 Tool（物理AI）
-│   └── tool_environment_monitor.c # 主动巡检+多传感器（物理AI核心）
-├── skills/
-│   ├── good_morning_skill.md      # 早安场景 Skill
-│   └── leave_home_skill.md        # 离家模式 Skill（多设备协同）
-├── security/
-│   └── command_whitelist.c        # 命令白名单拦截
-├── dashboard/                     # Web 可视化面板
-│   ├── web_panel.html             # 物理AI控制面板（传感器仪表盘+推理链）
-│   └── bridge_server.py           # Python API 桥接服务器（v2.0物理AI引擎）
-├── patches/
-│   ├── agent_init.patch           # Agent 初始化补丁
-│   └── tool_registration.patch    # Tool 注册补丁
-└── docs/
-    ├── README.md                  # 本文件
-    ├── 复现文档.md                 # 复现指南
-    ├── 演示日志.txt                # ReAct 推理链实录
-    └── THIRD_PARTY.md             # 第三方依赖声明
-```
+- **openvela Official Website Launched**: openvela now has its own official website, providing developers with a more convenient channel for accessing project information, documentation, community updates, and more. Visit the [openvela Official Website](https://openvela.com).
 
----
+- **First openvela Officially Certified Development Board**: The **[Gemini-S1](https://rivotek.feishu.cn/wiki/Onndw4lmniFBnEk0Rb7cDbwOnTc)** development board, independently developed by Runxinwei Intelligent Technology Co., Ltd., has become the first development board to pass the openvela official compatibility certification, marking a significant milestone in the openvela ecosystem.
 
-## 🚀 快速验证指南（面向评委）
+- **Significant Hardware Ecosystem Expansion**: Added support for **Infineon AURIX™ TC4**, **Flagchip MCU**, and the **QEMU-R52 SIL** platform. (View [TC4 Guide](./en/quickstart/development_board/tc4d9_evb_guide.md) / [Flagchip Guide](./en/quickstart/development_board/fc7300f8m_evb_guide.md))
+
+- **Enhanced Ubuntu Development Experience**: The OpenVela VS Code plugin now **fully supports the Ubuntu environment**. Linux developers can enjoy a seamless, end-to-end workflow—from project creation and build to system debugging—significantly boosting development efficiency. Get started: [VS Code Plugin Guide](./en/quickstart/vscode_plugin_usage.md).
+
+## Version Strategy
+
+We manage releases based on the `trunk` branch, using Tags to track release history. This ensures traceability and stability for production environments.
+
+### Release Tags
+
+Release tags are immutable markers created on the `trunk` branch. Each tag represents an officially released version of openvela.
+
+- **Production Environment Recommendation**: To ensure maximum system stability and security, we **strongly recommend** using the latest release tags in production environments (Production Environment), rather than using branch code directly.
+
+### Released Versions
+
+Below are the currently released stable versions and their change logs:
+
+- **trunk-5.5**: Please refer to the [v5.5 Release Notes](./en/release_notes/v5.5.md) for detailed changes.
+
+- **trunk-5.4**: Please refer to the [v5.4 Release Notes](./en/release_notes/v5.4.md) for detailed changes.
+
+- **trunk-5.2**: Please refer to the [v5.2 Release Notes](./en/release_notes/v5.2.md) for detailed changes.
+
+### Hardware Adaptation Guide
+
+To maximize efficiency and ensure code stability, we offer the following recommendations for developers performing hardware porting:
+
+- **Recommended Baseline**: We strongly recommend **basing your development on the latest openvela release version** (i.e., Release Tags on the `trunk` branch).
+- **Risk Warning**: The current **`dev` branch** is undergoing rapid iteration with frequent code updates. It may be subject to underlying interface changes or temporary instability. Therefore, it is **NOT recommended** as a baseline for hardware adaptation.
+- **Self-Validation**: After porting, you can use the community-provided [xTS Test Case Collection (Chinese)](./zh-cn/test_dev_guide/openvela_xts_test_cases.md) for self-validation. It covers fundamental capabilities such as the system kernel, driver BSP, filesystem, WiFi, Bluetooth, and audio/video. Commands can be copied directly into nsh for execution without writing tests from scratch.
+- **Get Support**: If you have adaptation requirements or encounter technical difficulties, please feel free to **submit an Issue** or contact us via the **WeChat Community**. The openvela team is ready to provide the necessary development support.
+
+### Version Maintenance Strategy
+
+openvela follows a strict version maintenance lifecycle:
+
+- **Patch Updates**: For critical bugs or security vulnerabilities discovered in released versions, the team issues new patch release tags (Patch Release) to provide fixes.
+- **Naming Convention**: Patch versions increment based on the original version number, such as `trunk-5.2.1`.
+
+## Branch Strategy
+
+openvela adopts a dual-branch model to balance system innovation and stability. Please select the appropriate branch according to your development needs.
+
+### dev (Development Branch)
+
+- **Definition**: This is the cutting-edge development branch of openvela, aggregating the latest features and bug fixes.
+- **Status**: The code updates frequently and remains in a state of continuous integration and rapid iteration. It may contain features not yet fully verified, so potential instability exists.
+- **Target Audience**:
+
+    - Developers who wish to experience new features early.
+    - Contributors planning to submit code or participate in core function development.
+
+### trunk (Stable Trunk Branch)
+
+- **Definition**: This is the fully tested main branch, representing the current stable state of the system.
+- **Status**: Features from the `dev` branch are merged here only after they pass rigorous testing and verification.
+- **Target Audience**: Most users who require high system stability, and engineers developing standard applications.
+
+## Quick start
+
+### Device Development
+
+If you want to experience openvela, we provide a fully functional emulator that can be used without a hardware platform. For more information, refer to the following guide.
+
+[Quick Start (Ubuntu)](./en/quickstart/openvela_ubuntu_quick_start.md)
+
+> **AI-Assisted Setup**: If you use an AI coding assistant, you can quickly set up the development environment with openvela's official AI skill set. See the [AI-Assisted Development](#ai-assisted-development-openvela-ai-skills) section below for details.
+
+### Quick App Development
+
+[Quick App Quick Start](https://iot.mi.com/vela/quickapp/zh/guide/start/use-ide.html)
+
+## AI-Assisted Development (openvela AI Skills)
+
+[.claude](https://github.com/open-vela/.claude) is openvela's officially maintained AI development skill set (Skills), providing AI coding assistants with domain knowledge for openvela environment setup, build, driver adaptation, debugging, and optimization. It is the recommended entry point for developing openvela with an AI coding workflow.
+
+Use it together with AI coding tools like Claude Code:
 
 ```bash
-# 步骤 1：环境准备（Ubuntu 22.04）
-# 步骤 2：克隆项目后，执行一键构建（约 30-60 分钟）
-./auto_build_vela.sh
-
-# 步骤 3：执行冒烟测试（10 秒验证核心链路）
-./smoke_test.sh
-
-# 步骤 4：启动 Web 可视化面板（⭐ 差异化亮点）
-cd dashboard
-python3 bridge_server.py --port 8080
-# 浏览器打开 http://localhost:8080
-# 左侧：房间控制面板 + 灯光/温湿度实时状态
-# 右侧：Agent ReAct 推理链实时滚动展示
-
-# 步骤 5：交互验证
-./vela_cli "打开客厅的灯"     # 预期输出 ReAct 推理链
-./vela_cli "现在室温多少度"    # 预期返回 25°C / 60%
+git clone https://github.com/open-vela/.claude.git .claude
 ```
 
-### 前置条件
+After cloning, describe your needs to the AI (e.g., "Help me set up the openvela development environment"), and the AI will leverage these Skills to automatically complete tasks such as environment setup, build, and debugging.
 
-- **操作系统：** Ubuntu 22.04 LTS (x86_64)
-- **硬件：** 8GB 内存，50GB 磁盘空间
-- **网络：** 可访问 GitHub / GitLink
+## List of Sub-repositories
 
----
+| Sub-repository Link                            | Description                                                                                                                                                                                                                                                                                                                                                                                                         |
+| :--------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [frameworks](../../../../open-vela/frameworks) | openvela service framework: primarily includes Bluetooth, telephony, graphics, multimedia, application frameworks, security, and system service frameworks (KVDB, OTA, healthd, binder, charger, etc.).                                                                                                                                                                                                             |
+| [vendor](../../../../open-vela/vendor)         | Drivers and frameworks provided by the original chip manufacturers.                                                                                                                                                                                                                                                                                                                                                 |
+| [nuttx](../../../../open-vela/nuttx)           | A kernel built on the open-source real-time operating system NuttX, providing essential kernel functions, including task scheduling, inter-process communication, file systems, TCP/IP stack, device drivers, and power management, while offering a standard POSIX interface. For more information about the NuttX operating system, you can visit the [Apache NuttX](https://nuttx.apache.org/) official website. |
+| [apps](../../../../open-vela/apps)             | `apps` is the application library for the open-source real-time operating system (NuttX), containing a series of applications and utilities designed for NuttX RTOS. These applications and tools include shell command-line tools, file system tools, network tools, etc., which can help developers develop and debug embedded systems based on NuttX RTOS more conveniently.                                     |
+| [external](../../../../open-vela/external)     | Third-party libraries introduced by openvela.                                                                                                                                                                                                                                                                                                                                                                       |
+| [tests](../../../../open-vela/tests)           | This repository contains interface tests, specifically including core API tests for multimedia, file systems, memory management, and socket communication.                                                                                                                                                                                                                                                          |
+| [docs](../../../../open-vela/docs)             | Developer documentation for openvela.                                                                                                                                                                                                                                                                                                                                                                               |
+| [packages](../../../../open-vela/packages)     | A collection of openvela application and example packages, including the AI Agent framework (ai_agent), native app and game examples (demos), Quick App examples (fe_examples), and the Quick App framework. Contest-related examples and frameworks are mainly located in this repository.                                                                                                                         |
+| [build](../../../../open-vela/build)           | The openvela build system, providing `build.sh`, CMake/Kconfig build scripts, and build configurations.                                                                                                                                                                                                                                                                                                             |
+| [.claude](../../../../open-vela/.claude)       | openvela's official AI development skill set (Skills), used with AI coding tools to assist environment setup, build, driver adaptation, and debugging. See the [AI-Assisted Development](#ai-assisted-development-openvela-ai-skills) section for details.                                                                                                                                                          |
 
-## 🔧 已注册的 Tool
+> Note: After `repo sync`, a `prebuilts/` directory is also generated in the workspace, holding platform prebuilt binaries such as the build toolchain, QEMU, and the emulator. This directory is fetched per-platform automatically by `repo` and requires no manual maintenance or a separate repository.
 
-| Tool 名称 | 功能 | 参数 |
-|-----------|------|------|
-| `light_control` | 灯光开关/亮度调节 | `location`: 客厅/卧室/厨房/浴室/书房, `action`: 开灯/关灯/调亮度/切换, `brightness`: 0-100 |
-| `read_temperature` | 温湿度读取 | `location`: 客厅/卧室/厨房/浴室/书房/室外 |
+## Developer Documentation
 
----
+- [Documentation Center](https://doc.openvela.com/document)
+- [API Reference](./en/api/index.md) — Complete API specification for kernel, network, and application framework interfaces
 
-## 🤖 LLM 后端配置
+## Application Example Center
 
-```bash
-./switch_llm.sh              # 交互式切换
-./switch_llm.sh deepseek     # DeepSeek
-./switch_llm.sh qwen         # 通义千问
-./switch_llm.sh ollama       # Ollama 本地模型
-```
+A collection of native and Quick App examples for developers to learn from.
 
----
+### Native Apps
 
-## 🧪 自动化测试
+Here are some typical native application examples demonstrating the usage of different modules and features.
 
-```bash
-./test_runner.sh             # 快速测试（推荐）
-./test_runner.sh full        # 完整测试（含安全+性能）
-./test_runner.sh security    # 仅安全模块
-./test_runner.sh bench       # 性能基准
-```
+- [Music Player](./en/demo/Music_Player_Example.md): Demonstrates audio playback, playlist management, and background services.
+- [Smart Band](./en/demo/Smart_Band_Example.md): Demonstrates sleep monitoring, heart rate monitoring, music playback, and a stopwatch.
+- [Cycling Computer](./en/demo/X_Track.md): Demonstrates GPS positioning, real-time data display, and route tracking.
+- [Calculator](../../../../open-vela/packages_demos/blob/dev/calculator/Readme.md): A basic example of UI and logic interaction.
+- [Relation Calculator](../../../../open-vela/packages_demos/blob/dev/relation_calculator/Readme.md): Demonstrates complex conditional logic and algorithm implementation.
+- [Whack-a-Mole](../../../../open-vela/packages_demos/blob/dev/Whackmole/README.md): Demonstrates a game loop, random number generation, and animation effects.
 
-**测试覆盖：** 灯光控制 12 项 + 温湿度 6 项 + JSON 解析 8 项 + 命令白名单 6 项 + Shell 语法检查
+To see the full list of native apps, please visit the [Native App Examples Repository](../../../packages_demos/blob/dev/README_zh-cn.md).
 
----
+### AI Agent Apps
 
-## 🔮 复赛规划
+An on-device AI Agent framework running on openvela, supporting multiple LLM backends, 35+ built-in tools, a Skills system, proactive tasks, and multi-channel access. It runs on small devices with around 256KB of RAM.
 
-- [ ] 真实硬件适配（ESP32/STM32 + openvela）
-- [ ] 更多 Tool：空调控制、窗帘电机、门锁
-- [ ] 更多 Skill：晚安模式、离家模式、安防联动
-- [ ] 语音唤醒 + 语音识别集成
-- [ ] 边缘 AI 推理（TinyML 本地模型）
-- [ ] MQTT 协议接入 Home Assistant
+- [ai_agent](../../../packages_ai_agent/blob/dev/README.md): An AI Agent framework providing conversation, tool calling, Skills, proactive tasks, the MCP protocol, multi-device collaboration, and more. It serves as the core foundation for AI hardware application development.
 
----
+### Quick Apps
 
-## 📄 许可证
+- [Mi Band Weather App](../../.././packages_fe_examples/blob/dev/weather/README.md): Presents a clean and intuitive seven-day weather forecast.
+- [Music Player](../../.././packages_fe_examples/blob/dev/player/README.md): Demonstrates a basic music player, including playback, volume control, and playlist viewing.
+- [Calendar](../../.././packages_fe_examples/blob/dev/calendar/README.md): Demonstrates a basic calendar.
 
-本项目自定义代码（`tools/`、`skills/`、`security/`、Shell 脚本）遵循 [Apache-2.0](../LICENSE) 协议。openvela 框架及其依赖遵循各上游项目的原始许可证。详见 [`NOTICE`](../NOTICE) 和 [`docs/THIRD_PARTY.md`](THIRD_PARTY.md)。
+More Quick App examples are continuously being added. To see all examples, please visit the [Quick App Examples Repository](../../../packages_fe_examples).
+
+## Code contribution
+
+- [Code Contribution Guide](./CONTRIBUTING.md)
+- [Documentation Contribution Guide](./en/contribute/process/doc_dev_process.md)
+
+## Licensing
+
+The openvela project consists of multiple independent repositories. Its licensing policy is as follows:
+
+1. Basic Principles
+
+    The openvela project generally adopts the **Apache 2.0** license. However, the specific license for each code repository is determined by the `LICENSE` file located in its respective root directory.
+
+2. Vendor Repositories
+
+    Repositories under the `vendor` directory are provided by third parties (such as chip manufacturers). These repositories follow their own independent licenses (e.g., MIT, BSD, etc.) and are **not** governed by the openvela project's Apache 2.0 license. Please ensure you review and comply with their respective terms before use.
+
+3. Third-Party Dependencies
+
+    For information regarding third-party open source components referenced in the project code and their licenses, please refer to the [Third-Party Open Source Software Notice](./Third_Party_and_Open_Source_Components.md) file.
+
+## Community and Support
+
+We welcome you to interact with and contribute to the openvela community through our various channels.
+
+### Technical Discussions and Contributions
+
+- **Issues**: If you have any questions, suggestions, or find any bugs, submit a new issue on the Issues page. Try to provide detailed information, so that we can understand and solve the problem faster.
+- **Pull Requests**: If you find an issue and have fixed it, you are welcome to submit a Pull Request. Please make sure to follow our [Contribution Guide](./CONTRIBUTING.md).
+- **Discussions**: If you have a broader topic or discussion, you can start a new discussion on the Discussions page.
+
+### WeChat Community
+
+Welcome to the **OpenVela** community! Scan the QR codes below to follow our Official Account or add our assistant to join the group chat.
+
+|                            Official Account                             |                   Developer Group                   |
+| :---------------------------------------------------------------------: | :-------------------------------------------------: |
+| <img src="./images/openvela_WeChat_Official_Account.png" width="200" /> | <img src="./images/assistant_qr.jpg" width="200" /> |
+|     **Follow Us**<br>Get the latest updates and technical articles      |     **Join the Group**<br>Scan to add assistant     |

@@ -174,7 +174,7 @@ int smart_home_tools_init(void) {
     fprintf(stdout, "[SmartHome] 初始化灯光控制模块...\n");
 
 #ifndef SMOKE_TEST_MODE
-    int loaded = device_state_load("device_state.json");
+    int loaded = device_state_load("/data/device_state.json");
     if (loaded == TOOL_SUCCESS) {
         for (int i = 0; i < MAX_LIGHT_ZONES; i++) {
             device_state_get_light(i, &g_light_states[i].is_on,
